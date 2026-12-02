@@ -648,19 +648,46 @@ R/text_logo.R: 100.00%
 
 Without the system tests, the coverage for `sap` is 25.08%, and `launch_app.R`, `movies_ui.R`, `movies_server.R`, and `mod_aes_input.R` are all at 0%. The system tests are the only tests that run the full application, so they cover the code our unit and module tests can't reach.
 
+### Apps outside a package {#sec-tests-system-coverage-app}
+
+If we have a Shiny app that isn't in a package, `covr::shiny_app_coverage()` measures the coverage for the app's code. It runs the app's `shinytest2` tests (with `shinytest2::test_app()` by default) and counts the code the app runs in the background R processes.
+
+For example, the `02.3_proj-app` branch of `sap` is an app project (an `app.R` file and an `R/` folder). If we add the following test in `tests/testthat/`:
+
 ```{r}
-#| label: co_box_covr_shiny_app
-#| echo: false
-#| results: asis
-#| eval: true
-co_box(
-  color = "b", fold = TRUE,
-  look = "default", hsize = "1.05", size = "0.95",
-  header = "Coverage for apps outside a package",
-  contents = "
-If you have a Shiny app that isn't in a package, `covr::shiny_app_coverage()` runs its `shinytest2` tests and reports the coverage for the app's code.
-")
+#| eval: false
+#| code-fold: false
+library(shinytest2)
+test_that("scatter plot inputs update", {
+  app <- AppDriver$new(name = "movies-app", height = 800, width = 1173)
+  app$set_inputs(`vars-x` = "critics_score")
+  app$set_inputs(`vars-z` = "genre")
+  app$expect_values(input = TRUE)
+  app$stop() # <1>
+})
 ```
+1. Stop the app at the end of the test  
+
+We can measure the app's coverage from the project folder:
+
+```{r}
+#| eval: false
+#| code-fold: false
+Sys.setenv(NOT_CRAN = "true")
+covr::shiny_app_coverage(app_dir = ".")
+```
+
+::: {style="font-style: italic;"}
+```bash
+Coverage: 86.67%
+app.R: 11.11%
+R/mod_scatter_display.R: 100.00%
+R/mod_var_input.R: 100.00%
+R/utils.R: 100.00%
+```
+:::
+
+`covr` collects the coverage from the app's R process when the process exits. If a test leaves the app running (i.e., without calling `app$stop()`), `covr` warns that it *"Can't find coverage from 1 R process that ran the Shiny app"* and the app's code isn't counted.
 
 
 
